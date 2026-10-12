@@ -159,3 +159,11 @@ d'architecture correspondantes sont dans `docs/adr/`.
     dernier fonctionnement, ou si le port de l'émetteur n'est plus présent
     (disparu/changé), le démarrage auto ouvre la fenêtre mais laisse le
     partage INACTIF, avec message. → ADR-0016.
+
+## Suite (v1.02, complément)
+
+52. **Bouton « Désactivé » pour les ports optionnels 3/4/5.** Permet de couper
+    un port optionnel tout en gardant son numéro COM affiché (plus besoin de
+    repasser par « Aucun »). Rouge = coupé ; visible seulement si un COM est
+    choisi. Menus décalés à gauche pour insérer la colonne de boutons, sans
+    agrandir la fenêtre. → ADR-0017.

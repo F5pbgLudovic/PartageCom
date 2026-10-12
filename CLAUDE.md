@@ -108,6 +108,10 @@ Ne pas réintroduire de sondage périodique de la radio.
   marque existe ou si le port de l'émetteur est absent, la fenêtre s'ouvre mais
   le partage reste inactif. Le marqueur `PartageCOM.problem` est un fichier
   d'exécution (ignoré par git), comme `.log` et `.json`.
+- Ports optionnels 3/4/5 (ADR-0017) : bouton « Désactivé » (rouge = coupé)
+  visible seulement si un COM est choisi ; le menu garde le numéro même coupé.
+  État mémorisé (`Dis3/Dis4/Dis5`). Menus à x=220, colonne boutons à x=346 ;
+  ne pas réélargir la fenêtre.
 
 ## Vérifications avant de livrer (on ne peut pas exécuter Windows ici)
 
