@@ -78,6 +78,17 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $script:configFile = [IO.Path]::ChangeExtension($script:BatPath, ".json")
+$script:ProblemFlag = [IO.Path]::ChangeExtension($script:BatPath, ".problem")
+
+# Marque "un probleme est survenu" (survit a un plantage / coupure). Posee quand un
+# incident arrive ; effacee des qu'un partage demarre correctement. Lue au demarrage
+# automatique pour ne PAS relancer le partage aveuglement apres un incident.
+function Set-Problem($reason) {
+    try { Set-Content -Path $script:ProblemFlag -Value ("[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $reason) -Encoding UTF8 } catch {}
+}
+function Clear-Problem {
+    try { if (Test-Path $script:ProblemFlag) { Remove-Item $script:ProblemFlag -Force -ErrorAction SilentlyContinue } } catch {}
+}
 $script:proc = $null
 
 function Find-Com0comDir {
@@ -87,7 +98,7 @@ function Find-Com0comDir {
     return "C:\Program Files (x86)\com0com"
 }
 
-$cfg = @{ PortRadio = "COM5"; Virtuel1 = 14; Virtuel2 = 15; Virtuel3 = 0; Virtuel4 = 0; Virtuel5 = 0; Baud = 38400; BTId = ""; AutoBT = $false; AutoBTHours = 6; TopMost = $false }
+$cfg = @{ PortRadio = "COM5"; Virtuel1 = 14; Virtuel2 = 15; Virtuel3 = 0; Virtuel4 = 0; Virtuel5 = 0; Baud = 38400; BTId = ""; AutoBT = $false; AutoBTHours = 6; TopMost = $false; Dis3 = $false; Dis4 = $false; Dis5 = $false }
 if (Test-Path $script:configFile) {
     try {
         $saved = Get-Content $script:configFile -Raw | ConvertFrom-Json
@@ -102,6 +113,9 @@ function Save-Config {
     $cfg.Virtuel3  = Get-VPort $cbV3
     $cfg.Virtuel4  = Get-VPort $cbV4
     $cfg.Virtuel5  = Get-VPort $cbV5
+    $cfg.Dis3      = [bool]$script:disState[2]
+    $cfg.Dis4      = [bool]$script:disState[3]
+    $cfg.Dis5      = [bool]$script:disState[4]
     $cfg.Baud      = [int]$cbBaud.Text
     $cfg.BTId      = $txtBTId.Text.Trim()
     $cfg.AutoBT     = $chkAutoBT.Checked
@@ -218,7 +232,11 @@ function Start-Partage {
     try {
         Save-Config
         $vports = @()
-        foreach ($c in @($cbV1, $cbV2, $cbV3, $cbV4, $cbV5)) { $v = Get-VPort $c; if ($v -gt 0) { $vports += $v } }
+        $allcb = @($cbV1, $cbV2, $cbV3, $cbV4, $cbV5)
+        for ($i = 0; $i -lt 5; $i++) {
+            $v = Get-VPort $allcb[$i]
+            if ($v -gt 0 -and -not $script:disState[$i]) { $vports += $v }
+        }
         if ($vports.Count -lt 2) { throw "Choisissez au moins les deux premiers ports virtuels." }
         if (($vports | Select-Object -Unique).Count -ne $vports.Count) { throw "Les ports virtuels doivent etre tous differents." }
         foreach ($v in $vports) { if ("COM$v" -eq $cbRadio.Text) { throw "Un port virtuel ne peut pas etre le port radio." } }
@@ -235,9 +253,11 @@ function Start-Partage {
         if ($script:proc.HasExited) { throw "hub4com s'est arrete immediatement (port radio deja ouvert par un autre logiciel ? debit incorrect ?)" }
 
         Log "Partage ACTIF : $($cbRadio.Text) -> $(($vports | ForEach-Object { "COM$_" }) -join ', ') a $($cbBaud.Text) bauds."
+        Clear-Problem
         Set-Etat $true
     } catch {
         Log "ERREUR : $($_.Exception.Message)"
+        Set-Problem $_.Exception.Message
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, "PartageCOM - F5PBG", "OK", "Error") | Out-Null
         Set-Etat $false
     }
@@ -249,6 +269,7 @@ function Stop-Partage {
         $script:proc.WaitForExit(3000) | Out-Null
     }
     $script:proc = $null
+    Clear-Problem
     Log "Partage arrete."
     Set-Etat $false
     Refresh-VirtualLists
@@ -267,6 +288,7 @@ function Set-Etat($on) {
         $lblEtat.ForeColor = [System.Drawing.Color]::DarkRed
     }
     foreach ($c in @($cbRadio, $cbV1, $cbV2, $cbV3, $cbV4, $cbV5, $cbBaud, $btnRefresh)) { $c.Enabled = -not $on }
+    for ($i = 2; $i -lt 5; $i++) { if ($script:disBtns[$i]) { $script:disBtns[$i].Enabled = -not $on } }
 }
 
 # --- Demarrage automatique (tache planifiee, droits admin, sans UAC) ---
@@ -337,6 +359,7 @@ function Refresh-VirtualLists {
             elseif ($i -ge 2) { $cb.SelectedItem = "Aucun" }
             elseif ($cb.Items.Count -gt 0) { $cb.SelectedIndex = 0 }
         }
+        if (Get-Command Update-AllDisBtns -ErrorAction SilentlyContinue) { Update-AllDisBtns }
     } finally { $script:refreshing = $false }
 }
 
@@ -552,7 +575,7 @@ function Scheduled-BTReset {
 
 # --- Interface ---# --- Interface ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "PartageCOM V1.00 @F5PBG 2026 - Partage de port série"
+$form.Text = "PartageCOM V1.02 @F5PBG 2026 - Partage de port série"
 $form.Size = New-Object System.Drawing.Size(520, 640)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedSingle"
@@ -567,14 +590,14 @@ function Add-Label($text, $x, $y) {
 
 Add-Label "Port de l'emetteur (a partager) :" 20 20 | Out-Null
 $cbRadio = New-Object System.Windows.Forms.ComboBox
-$cbRadio.Location = New-Object System.Drawing.Point(260, 17); $cbRadio.Width = 120
+$cbRadio.Location = New-Object System.Drawing.Point(220, 17); $cbRadio.Width = 120
 $cbRadio.DropDownStyle = "DropDownList"
 $cbRadio.Items.AddRange((Get-SerialPorts))
 if ($cbRadio.Items.Contains($cfg.PortRadio)) { $cbRadio.SelectedItem = $cfg.PortRadio } else { $cbRadio.SelectedIndex = 0 }
 $form.Controls.Add($cbRadio)
 
 $btnRefresh = New-Object System.Windows.Forms.Button
-$btnRefresh.Text = "Actualiser"; $btnRefresh.Location = New-Object System.Drawing.Point(376, 16); $btnRefresh.Width = 80
+$btnRefresh.Text = "Actualiser"; $btnRefresh.Location = New-Object System.Drawing.Point(346, 16); $btnRefresh.Width = 86
 $btnRefresh.Add_Click({
     $sel = $cbRadio.Text; $cbRadio.Items.Clear(); $cbRadio.Items.AddRange((Get-SerialPorts))
     if ($cbRadio.Items.Contains($sel)) { $cbRadio.SelectedItem = $sel } else { $cbRadio.SelectedIndex = 0 }
@@ -584,29 +607,66 @@ $form.Controls.Add($btnRefresh)
 
 $labelsV = @("Port virtuel 1 (ex. HRD) :", "Port virtuel 2 (ex. OpsLog) :", "Port virtuel 3 (optionnel) :", "Port virtuel 4 (optionnel) :", "Port virtuel 5 (optionnel) :")
 $cbV1 = $null; $cbV2 = $null; $cbV3 = $null; $cbV4 = $null; $cbV5 = $null
+$script:disBtns = @($null, $null, $null, $null, $null)
 for ($i = 0; $i -lt 5; $i++) {
     $y = 55 + 35 * $i
     Add-Label $labelsV[$i] 20 ($y + 3) | Out-Null
     $cb = New-Object System.Windows.Forms.ComboBox
-    $cb.Location = New-Object System.Drawing.Point(260, $y); $cb.Width = 120
+    $cb.Location = New-Object System.Drawing.Point(220, $y); $cb.Width = 120
     $cb.DropDownStyle = "DropDownList"
     $form.Controls.Add($cb)
     Set-Variable -Name ("cbV" + ($i + 1)) -Value $cb
+    if ($i -ge 2) {
+        # Bouton "Desactive" pour les ports optionnels : rouge = port coupe, mais le
+        # numero COM reste affiche dans le menu (pas besoin de le resaisir). Visible
+        # seulement quand un vrai port COM est choisi (pas sur "Aucun").
+        $bd = New-Object System.Windows.Forms.Button
+        $bd.Text = "Désactivé"
+        $bd.Location = New-Object System.Drawing.Point(346, ($y - 1))
+        $bd.Size = New-Object System.Drawing.Size(86, 24)
+        $bd.FlatStyle = "Flat"
+        $bd.Tag = $i
+        $bd.Visible = $false
+        $bd.Add_Click({ $idx = [int]$this.Tag; $script:disState[$idx] = -not $script:disState[$idx]; Set-DisAppearance $idx })
+        $form.Controls.Add($bd)
+        $script:disBtns[$i] = $bd
+    }
 }
+$script:cbVall = @($cbV1, $cbV2, $cbV3, $cbV4, $cbV5)
+$script:disState = @($false, $false, [bool]$cfg.Dis3, [bool]$cfg.Dis4, [bool]$cfg.Dis5)
+
+# Apparence d'un bouton Desactive selon son etat (rouge si desactive)
+function Set-DisAppearance($i) {
+    $b = $script:disBtns[$i]; if (-not $b) { return }
+    if ($script:disState[$i]) {
+        $b.BackColor = [System.Drawing.Color]::FromArgb(200, 60, 60); $b.ForeColor = [System.Drawing.Color]::White
+    } else {
+        $b.UseVisualStyleBackColor = $true
+        $b.BackColor = [System.Drawing.SystemColors]::Control; $b.ForeColor = [System.Drawing.SystemColors]::ControlText
+    }
+}
+# Visibilite + apparence des boutons Desactive (ports 3,4,5)
+function Update-AllDisBtns {
+    for ($i = 2; $i -lt 5; $i++) {
+        $b = $script:disBtns[$i]; if (-not $b) { continue }
+        $b.Visible = ($script:cbVall[$i].Text -match "^COM\d+$")
+        Set-DisAppearance $i
+    }
+}
+
 # valeurs initiales (depuis la config), puis construction des listes
 $initV = @($cfg.Virtuel1, $cfg.Virtuel2, $cfg.Virtuel3, $cfg.Virtuel4, $cfg.Virtuel5)
-$combosInit = @($cbV1, $cbV2, $cbV3, $cbV4, $cbV5)
 for ($i = 0; $i -lt 5; $i++) {
     $v = [int]$initV[$i]
-    if ($v -gt 0) { [void]$combosInit[$i].Items.Add("COM$v"); $combosInit[$i].SelectedIndex = 0 }
+    if ($v -gt 0) { [void]$script:cbVall[$i].Items.Add("COM$v"); $script:cbVall[$i].SelectedIndex = 0 }
 }
 Refresh-VirtualLists
-foreach ($c in $combosInit) { $c.Add_SelectedIndexChanged({ Refresh-VirtualLists }) }
+foreach ($c in $script:cbVall) { $c.Add_SelectedIndexChanged({ Refresh-VirtualLists }) }
 $cbRadio.Add_SelectedIndexChanged({ Refresh-VirtualLists })
 
 Add-Label "Debit (bauds) :" 20 233 | Out-Null
 $cbBaud = New-Object System.Windows.Forms.ComboBox
-$cbBaud.Location = New-Object System.Drawing.Point(260, 230); $cbBaud.Width = 120
+$cbBaud.Location = New-Object System.Drawing.Point(220, 230); $cbBaud.Width = 120
 $cbBaud.Items.AddRange(@("4800","9600","19200","38400","57600","115200"))
 $cbBaud.Text = "$($cfg.Baud)"
 $form.Controls.Add($cbBaud)
@@ -705,6 +765,7 @@ $timer.Add_Tick({
     if ($script:cycling) { return }
     if ($script:proc -and $script:proc.HasExited) {
         Log "hub4com s'est arrete de maniere inattendue."
+        Set-Problem "hub4com s'est arrete de maniere inattendue"
         $script:proc = $null
         Set-Etat $false
         Log "Reouverture automatique du port."
@@ -748,9 +809,29 @@ Log "Au premier lancement, com0com et hub4com (inclus) seront installes."
 
 if ($env:PARTAGECOM_AUTO -eq "/auto") {
     $form.Add_Shown({
-        Log "Mode automatique : demarrage du partage."
-        Start-Partage
-        if ($script:proc) { $form.WindowState = "Minimized" }
+        # Deux garde-fous avant le demarrage automatique du partage :
+        #  1. un probleme a eu lieu lors du dernier fonctionnement (marque sur disque) ;
+        #  2. le port de l'emetteur n'est plus present (disparu ou change).
+        # Dans ces cas : fenetre visible, partage laisse INACTIF, message explicatif.
+        $raison = $null
+        if (Test-Path $script:ProblemFlag) {
+            $raison = "un probleme est survenu lors du dernier fonctionnement"
+        } elseif (-not (Port-Present $cbRadio.Text)) {
+            $raison = "le port $($cbRadio.Text) de l'emetteur n'est plus disponible (il a peut-etre change)"
+        }
+        if ($raison) {
+            # Rafraichir la liste des ports pour que l'utilisateur choisisse le bon
+            $sel = $cbRadio.Text; $cbRadio.Items.Clear(); $cbRadio.Items.AddRange((Get-SerialPorts))
+            if ($cbRadio.Items.Contains($sel)) { $cbRadio.SelectedItem = $sel } elseif ($cbRadio.Items.Count -gt 0) { $cbRadio.SelectedIndex = 0 }
+            Refresh-VirtualLists
+            Set-Etat $false
+            Log "Demarrage automatique SUSPENDU : $raison."
+            Log "Le partage est laisse INACTIF. Verifiez le port puis cliquez sur MARCHE."
+        } else {
+            Log "Mode automatique : demarrage du partage."
+            Start-Partage
+            if ($script:proc) { $form.WindowState = "Minimized" }
+        }
     })
 }
 [void]$form.ShowDialog()

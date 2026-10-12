@@ -147,3 +147,23 @@ d'architecture correspondantes sont dans `docs/adr/`.
     signature visible.
 
 49. **Boîte de sélection (Détecter) forcée au premier plan.** → ADR-0015.
+
+## Suite (v1.02)
+
+50. **Panne liaison Bluetooth « périphérique inconnu ».** Question (sans
+    modif) : dongle perdu au niveau USB, hub4com ne démarre plus ; réponse :
+    rebrancher le dongle ou redémarrer, aucun logiciel ne peut forcer Windows
+    à réinstaller un périphérique perdu.
+
+51. **Garde-fous au démarrage automatique.** Si un problème est survenu au
+    dernier fonctionnement, ou si le port de l'émetteur n'est plus présent
+    (disparu/changé), le démarrage auto ouvre la fenêtre mais laisse le
+    partage INACTIF, avec message. → ADR-0016.
+
+## Suite (v1.02, complément)
+
+52. **Bouton « Désactivé » pour les ports optionnels 3/4/5.** Permet de couper
+    un port optionnel tout en gardant son numéro COM affiché (plus besoin de
+    repasser par « Aucun »). Rouge = coupé ; visible seulement si un COM est
+    choisi. Menus décalés à gauche pour insérer la colonne de boutons, sans
+    agrandir la fenêtre. → ADR-0017.

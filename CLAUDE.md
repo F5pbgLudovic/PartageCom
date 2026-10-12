@@ -89,7 +89,7 @@ Ne pas réintroduire de sondage périodique de la radio.
 
 ## Produit / nommage
 
-- Titre de fenêtre : `PartageCOM V1.00 @F5PBG 2026 - Partage de port série`.
+- Titre de fenêtre : `PartageCOM V1.02 @F5PBG 2026 - Partage de port série`.
 - Ne pas renommer les commandes/libellés visibles sans accord explicite
   (ex. « Réinitialisation automatique Bluetooth », « Réinitialiser la
   liaison », « Périphérique Bluetooth à redémarrer si nécessaire »).
@@ -103,6 +103,15 @@ Ne pas réintroduire de sondage périodique de la radio.
   plus de 7 jours.
 - Consommation CPU minimale : pas de polling superflu ; timers espacés
   (hub4com : 5 s). Toute nouvelle tâche périodique doit rester légère.
+- Garde-fous au démarrage auto (ADR-0016) : marque `PartageCOM.problem` posée
+  sur incident, effacée sur démarrage réussi / arrêt propre ; au `/auto`, si la
+  marque existe ou si le port de l'émetteur est absent, la fenêtre s'ouvre mais
+  le partage reste inactif. Le marqueur `PartageCOM.problem` est un fichier
+  d'exécution (ignoré par git), comme `.log` et `.json`.
+- Ports optionnels 3/4/5 (ADR-0017) : bouton « Désactivé » (rouge = coupé)
+  visible seulement si un COM est choisi ; le menu garde le numéro même coupé.
+  État mémorisé (`Dis3/Dis4/Dis5`). Menus à x=220, colonne boutons à x=346 ;
+  ne pas réélargir la fenêtre.
 
 ## Vérifications avant de livrer (on ne peut pas exécuter Windows ici)
 
