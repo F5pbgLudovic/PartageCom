@@ -78,6 +78,17 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $script:configFile = [IO.Path]::ChangeExtension($script:BatPath, ".json")
+$script:ProblemFlag = [IO.Path]::ChangeExtension($script:BatPath, ".problem")
+
+# Marque "un probleme est survenu" (survit a un plantage / coupure). Posee quand un
+# incident arrive ; effacee des qu'un partage demarre correctement. Lue au demarrage
+# automatique pour ne PAS relancer le partage aveuglement apres un incident.
+function Set-Problem($reason) {
+    try { Set-Content -Path $script:ProblemFlag -Value ("[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $reason) -Encoding UTF8 } catch {}
+}
+function Clear-Problem {
+    try { if (Test-Path $script:ProblemFlag) { Remove-Item $script:ProblemFlag -Force -ErrorAction SilentlyContinue } } catch {}
+}
 $script:proc = $null
 
 function Find-Com0comDir {
@@ -235,9 +246,11 @@ function Start-Partage {
         if ($script:proc.HasExited) { throw "hub4com s'est arrete immediatement (port radio deja ouvert par un autre logiciel ? debit incorrect ?)" }
 
         Log "Partage ACTIF : $($cbRadio.Text) -> $(($vports | ForEach-Object { "COM$_" }) -join ', ') a $($cbBaud.Text) bauds."
+        Clear-Problem
         Set-Etat $true
     } catch {
         Log "ERREUR : $($_.Exception.Message)"
+        Set-Problem $_.Exception.Message
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, "PartageCOM - F5PBG", "OK", "Error") | Out-Null
         Set-Etat $false
     }
@@ -249,6 +262,7 @@ function Stop-Partage {
         $script:proc.WaitForExit(3000) | Out-Null
     }
     $script:proc = $null
+    Clear-Problem
     Log "Partage arrete."
     Set-Etat $false
     Refresh-VirtualLists
@@ -552,7 +566,7 @@ function Scheduled-BTReset {
 
 # --- Interface ---# --- Interface ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "PartageCOM V1.00 @F5PBG 2026 - Partage de port série"
+$form.Text = "PartageCOM V1.02 @F5PBG 2026 - Partage de port série"
 $form.Size = New-Object System.Drawing.Size(520, 640)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedSingle"
@@ -705,6 +719,7 @@ $timer.Add_Tick({
     if ($script:cycling) { return }
     if ($script:proc -and $script:proc.HasExited) {
         Log "hub4com s'est arrete de maniere inattendue."
+        Set-Problem "hub4com s'est arrete de maniere inattendue"
         $script:proc = $null
         Set-Etat $false
         Log "Reouverture automatique du port."
@@ -748,9 +763,29 @@ Log "Au premier lancement, com0com et hub4com (inclus) seront installes."
 
 if ($env:PARTAGECOM_AUTO -eq "/auto") {
     $form.Add_Shown({
-        Log "Mode automatique : demarrage du partage."
-        Start-Partage
-        if ($script:proc) { $form.WindowState = "Minimized" }
+        # Deux garde-fous avant le demarrage automatique du partage :
+        #  1. un probleme a eu lieu lors du dernier fonctionnement (marque sur disque) ;
+        #  2. le port de l'emetteur n'est plus present (disparu ou change).
+        # Dans ces cas : fenetre visible, partage laisse INACTIF, message explicatif.
+        $raison = $null
+        if (Test-Path $script:ProblemFlag) {
+            $raison = "un probleme est survenu lors du dernier fonctionnement"
+        } elseif (-not (Port-Present $cbRadio.Text)) {
+            $raison = "le port $($cbRadio.Text) de l'emetteur n'est plus disponible (il a peut-etre change)"
+        }
+        if ($raison) {
+            # Rafraichir la liste des ports pour que l'utilisateur choisisse le bon
+            $sel = $cbRadio.Text; $cbRadio.Items.Clear(); $cbRadio.Items.AddRange((Get-SerialPorts))
+            if ($cbRadio.Items.Contains($sel)) { $cbRadio.SelectedItem = $sel } elseif ($cbRadio.Items.Count -gt 0) { $cbRadio.SelectedIndex = 0 }
+            Refresh-VirtualLists
+            Set-Etat $false
+            Log "Demarrage automatique SUSPENDU : $raison."
+            Log "Le partage est laisse INACTIF. Verifiez le port puis cliquez sur MARCHE."
+        } else {
+            Log "Mode automatique : demarrage du partage."
+            Start-Partage
+            if ($script:proc) { $form.WindowState = "Minimized" }
+        }
     })
 }
 [void]$form.ShowDialog()
