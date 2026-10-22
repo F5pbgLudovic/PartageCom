@@ -241,10 +241,10 @@ function Start-Partage {
         foreach ($v in $vports) { Ensure-Pair $dir $v }
 
         $hubPorts = ($vports | ForEach-Object { "\\.\$(Hub-Name $_)" }) -join " "
-        # --no-default-fc : pas de contre-flux entre les routes. Sans cela, quand la file d'ecriture
+        # --no-default-fc-route=0:All : pas de contre-flux entre les routes. Sans cela, quand la file d'ecriture
         # vers un port virtuel inoccupe (logiciel non lance) se remplit, hub4com cesse de lire la
         # radio et tous les autres logiciels sont prives de donnees (voir ADR-0018).
-        $hubArgs = "--baud=$($cbBaud.Text) --octs=off --odsr=off --ox=off --ix=off --no-default-fc --route=0:All --route=All:0 \\.\$($cbRadio.Text) $hubPorts"
+        $hubArgs = "--baud=$($cbBaud.Text) --octs=off --odsr=off --ox=off --ix=off --no-default-fc-route=0:All --route=0:All --route=All:0 \\.\$($cbRadio.Text) $hubPorts"
         Log "hub4com $hubArgs"
         $script:proc = Start-Process -FilePath $hub -ArgumentList $hubArgs -WindowStyle Hidden -PassThru
         Start-Sleep -Milliseconds 800

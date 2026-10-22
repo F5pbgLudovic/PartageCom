@@ -67,7 +67,7 @@ Seul levier côté logiciel : les paires com0com sont créées en `EmuBR=no`
 COMxx (côté logiciel, rien de perdu vers la radio), `yes` sur HUBxx (côté
 hub4com, sinon un logiciel non lancé fige tout le partage). `Ensure-Pair`
 corrige automatiquement les paires existantes vers ces valeurs. Ne pas
-remettre `EmuOverrun=no` sur HUBxx, ni retirer `--no-default-fc` de la ligne
+remettre `EmuOverrun=no` sur HUBxx, ni retirer `--no-default-fc-route=0:All` de la ligne
 hub4com (même raison : un port inoccupé ne doit jamais suspendre la lecture
 de la radio). Sur une liaison
 Bluetooth, l'essentiel de la latence vient de la pile RFCOMM, pas de
@@ -124,3 +124,11 @@ Ne pas réintroduire de sondage périodique de la radio.
 - Les trois binaires embarqués ont le même SHA-256 que ceux de `vendor/`.
 - L'en-tête (200 premiers octets) est décodable en ASCII et pas de BOM.
 - Le build reproduit un `.bat` cohérent (taille ~1,3 Mo).
+
+## Options hub4com : vérifier dans le binaire
+
+L'aide de hub4com 2.1.0.0 est lisible avec `strings vendor/hub4com-2.1.0.0.exe`.
+Une option inconnue fait quitter hub4com immédiatement (« hub4com s'est arrete
+immediatement » dans le journal, boucle de réouverture toutes les 5 s). Piège
+rencontré : l'option s'appelle `--no-default-fc-route=<LstR>:<LstL>`, pas
+`--no-default-fc`.

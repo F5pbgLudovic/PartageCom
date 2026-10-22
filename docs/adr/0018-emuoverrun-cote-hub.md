@@ -25,7 +25,7 @@ Réglages asymétriques par paire :
 Complément (v1.04) : `EmuOverrun=yes` côté HUBxx n'a pas suffi en pratique.
 hub4com relie par défaut chaque route de données à une route de **contrôle de
 flux** : un port de destination dont la file d'écriture se remplit fait
-suspendre la lecture du port source. On ajoute donc **`--no-default-fc`** à la
+suspendre la lecture du port source. On ajoute donc **`--no-default-fc-route=0:All`** à la
 ligne hub4com : la radio est lue en permanence, et les octets destinés à un
 port que personne ne lit sont simplement perdus au-delà de la file (256 octets
 par défaut), sans effet sur les autres ports.

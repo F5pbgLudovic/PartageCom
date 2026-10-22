@@ -183,5 +183,5 @@ d'architecture correspondantes sont dans `docs/adr/`.
 54. **Toujours figé après v1.03** (vérifié dans les deux sens : HRD seul ou
     OpsLog seul). Le réglage com0com ne suffit pas : c'est le contrôle de flux
     par défaut de hub4com qui suspend la lecture de la radio quand une
-    destination n'écoule pas. Ajout de `--no-default-fc` dans la ligne
+    destination n'écoule pas. Ajout de `--no-default-fc-route=0:All` dans la ligne
     hub4com. → ADR-0018 (complément).
