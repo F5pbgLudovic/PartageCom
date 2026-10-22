@@ -67,7 +67,9 @@ Seul levier côté logiciel : les paires com0com sont créées en `EmuBR=no`
 COMxx (côté logiciel, rien de perdu vers la radio), `yes` sur HUBxx (côté
 hub4com, sinon un logiciel non lancé fige tout le partage). `Ensure-Pair`
 corrige automatiquement les paires existantes vers ces valeurs. Ne pas
-remettre `EmuOverrun=no` sur HUBxx. Sur une liaison
+remettre `EmuOverrun=no` sur HUBxx, ni retirer `--no-default-fc` de la ligne
+hub4com (même raison : un port inoccupé ne doit jamais suspendre la lecture
+de la radio). Sur une liaison
 Bluetooth, l'essentiel de la latence vient de la pile RFCOMM, pas de
 com0com : ne pas promettre de gains spectaculaires.
 
@@ -92,7 +94,7 @@ Ne pas réintroduire de sondage périodique de la radio.
 
 ## Produit / nommage
 
-- Titre de fenêtre : `PartageCOM V1.03 @F5PBG 2026 - Partage de port série`.
+- Titre de fenêtre : `PartageCOM V1.04 @F5PBG 2026 - Partage de port série`.
 - Ne pas renommer les commandes/libellés visibles sans accord explicite
   (ex. « Réinitialisation automatique Bluetooth », « Réinitialiser la
   liaison », « Périphérique Bluetooth à redémarrer si nécessaire »).

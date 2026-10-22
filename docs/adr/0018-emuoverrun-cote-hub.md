@@ -22,6 +22,14 @@ Réglages asymétriques par paire :
 - **HUBxx (côté hub4com)** : `EmuBR=no,EmuOverrun=yes` — ce que hub4com écrit
   vers un logiciel absent est jeté au lieu de rester en attente.
 
+Complément (v1.04) : `EmuOverrun=yes` côté HUBxx n'a pas suffi en pratique.
+hub4com relie par défaut chaque route de données à une route de **contrôle de
+flux** : un port de destination dont la file d'écriture se remplit fait
+suspendre la lecture du port source. On ajoute donc **`--no-default-fc`** à la
+ligne hub4com : la radio est lue en permanence, et les octets destinés à un
+port que personne ne lit sont simplement perdus au-delà de la file (256 octets
+par défaut), sans effet sur les autres ports.
+
 `Ensure-Pair` compare les deux extrémités à ces valeurs attendues (paramètre
 absent = `no`) et corrige les paires existantes au démarrage du partage.
 

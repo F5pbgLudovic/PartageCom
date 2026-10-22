@@ -177,3 +177,11 @@ d'architecture correspondantes sont dans `docs/adr/`.
     logiciel. Correctif : `EmuOverrun=yes` sur l'extrémité HUBxx seulement
     (COMxx reste en `no`), `Ensure-Pair` corrige les paires existantes au
     démarrage. → ADR-0018.
+
+## Suite (v1.04)
+
+54. **Toujours figé après v1.03** (vérifié dans les deux sens : HRD seul ou
+    OpsLog seul). Le réglage com0com ne suffit pas : c'est le contrôle de flux
+    par défaut de hub4com qui suspend la lecture de la radio quand une
+    destination n'écoule pas. Ajout de `--no-default-fc` dans la ligne
+    hub4com. → ADR-0018 (complément).

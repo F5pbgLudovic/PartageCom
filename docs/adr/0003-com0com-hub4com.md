@@ -9,7 +9,8 @@ HRD et OpsLog doivent piloter la même radio (un seul port physique).
 hub4com lit le port réel et le duplique vers plusieurs ports virtuels créés
 par com0com. Chaque logiciel ouvre l'extrémité « COMxx » d'une paire ;
 hub4com ouvre l'extrémité « HUBxx ». Route : `--route=0:All --route=All:0`,
-avec `--octs=off --odsr=off --ox=off --ix=off`.
+avec `--octs=off --odsr=off --ox=off --ix=off --no-default-fc` (ce dernier
+depuis v1.04, voir ADR-0018).
 
 ## Conséquences
 - hub4com seul ne suffit pas : com0com est requis pour créer les paires.
