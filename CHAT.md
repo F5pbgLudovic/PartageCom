@@ -185,3 +185,12 @@ d'architecture correspondantes sont dans `docs/adr/`.
     par défaut de hub4com qui suspend la lecture de la radio quand une
     destination n'écoule pas. Ajout de `--no-default-fc-route=0:All` dans la ligne
     hub4com. → ADR-0018 (complément).
+
+## Suite (v1.05)
+
+55. **Toujours figé après v1.04** (HRD seul : fréquence affichée une fois puis
+    plus rien ; lancer OpsLog débloque ; « Réinitialiser la liaison » sans
+    effet). C'est le cas de la FAQ com0com « My application hangs… » : il
+    faut `EmuOverrun=yes` sur le port **récepteur**, c'est-à-dire COMxx (côté
+    logiciel), et non HUBxx comme fait en v1.03 ; et `EmuBR=yes` sur le port
+    émetteur HUBxx. → ADR-0018 réécrit, ADR-0004 remplacé.

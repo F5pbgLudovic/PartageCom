@@ -1,6 +1,6 @@
 # ADR-0004 — Réglages EmuBR / EmuOverrun des paires
 
-Statut : accepté, précisé par ADR-0018 (EmuOverrun=yes sur l'extrémité HUBxx uniquement)
+Statut : **remplacé par ADR-0018** (v1.05)
 
 ## Contexte
 - `EmuOverrun=yes` jette les octets non lus assez vite → trames tronquées,
@@ -16,7 +16,7 @@ automatiquement les paires existantes vers ces valeurs.
 - Historique : on était passé par EmuOverrun=no (fiabilité) en gardant
   EmuBR=yes, puis EmuBR=no a été retenu pour la latence. Sur Bluetooth le
   gain reste modeste (la pile RFCOMM domine).
-- v1.03 : `EmuOverrun=no` sur les deux extrémités fige tout le partage dès
-  qu'un logiciel n'est pas lancé (écriture bloquante vers le HUBxx orphelin).
-  L'extrémité HUBxx repasse en `EmuOverrun=yes` ; COMxx reste en `no`.
-  Voir ADR-0018.
+- v1.05 : `EmuOverrun=no` sur COMxx fige tout le partage dès qu'un logiciel
+  n'est pas lancé (écriture de hub4com en attente indéfinie, cf. FAQ com0com).
+  Nouveaux réglages : COMxx `EmuBR=no,EmuOverrun=yes`, HUBxx
+  `EmuBR=yes,EmuOverrun=no`. Voir ADR-0018.

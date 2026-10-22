@@ -60,18 +60,18 @@ dessus, rien d'autre à télécharger.
   et `#PS_END` et l'exécute via `scriptblock` — pas de fichier temporaire .ps1
   (réduit les faux positifs antivirus).
 
-## Latence
+## Latence / réglages com0com (ADR-0018)
 
-Seul levier côté logiciel : les paires com0com sont créées en `EmuBR=no`
-(latence minimale). `EmuOverrun` est **asymétrique** (ADR-0018) : `no` sur
-COMxx (côté logiciel, rien de perdu vers la radio), `yes` sur HUBxx (côté
-hub4com, sinon un logiciel non lancé fige tout le partage). `Ensure-Pair`
-corrige automatiquement les paires existantes vers ces valeurs. Ne pas
-remettre `EmuOverrun=no` sur HUBxx, ni retirer `--no-default-fc-route=0:All` de la ligne
-hub4com (même raison : un port inoccupé ne doit jamais suspendre la lecture
-de la radio). Sur une liaison
-Bluetooth, l'essentiel de la latence vient de la pile RFCOMM, pas de
-com0com : ne pas promettre de gains spectaculaires.
+Réglages **asymétriques** des paires, à ne pas modifier sans relire ADR-0018 :
+- COMxx (côté logiciel) : `EmuBR=no,EmuOverrun=yes` — sans l'overrun, un
+  logiciel non lancé fige TOUT le partage (écriture de hub4com en attente
+  indéfinie dans com0com ; FAQ com0com « My application hangs… »).
+- HUBxx (côté hub4com) : `EmuBR=yes,EmuOverrun=no` — émission cadencée au
+  débit, recommandée par la FAQ com0com pour le port émetteur.
+`Ensure-Pair` corrige automatiquement les paires existantes vers ces valeurs.
+Ne pas retirer `--no-default-fc-route=0:All` de la ligne hub4com.
+Sur une liaison Bluetooth, l'essentiel de la latence vient de la pile RFCOMM :
+ne pas promettre de gains spectaculaires.
 
 ## Détection de perte de liaison — NE PAS refaire
 
@@ -94,7 +94,7 @@ Ne pas réintroduire de sondage périodique de la radio.
 
 ## Produit / nommage
 
-- Titre de fenêtre : `PartageCOM V1.04 @F5PBG 2026 - Partage de port série`.
+- Titre de fenêtre : `PartageCOM V1.05 @F5PBG 2026 - Partage de port série`.
 - Ne pas renommer les commandes/libellés visibles sans accord explicite
   (ex. « Réinitialisation automatique Bluetooth », « Réinitialiser la
   liaison », « Périphérique Bluetooth à redémarrer si nécessaire »).

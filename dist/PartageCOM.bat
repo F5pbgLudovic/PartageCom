@@ -206,16 +206,17 @@ function Ensure-Pair($dir, $n) {
     $list = Run-Setupc $dir @("--silent", "list")
     if ($list -match "PortName=COM$n\b") {
         Log "Paire COM$n deja presente."
-        # Reglages attendus (voir ADR-0004 et ADR-0018) :
-        #  - cote logiciel (COMxx) : EmuBR=no, EmuOverrun=no -> aucun octet perdu vers la radio ;
-        #  - cote hub (HUBxx)      : EmuBR=no, EmuOverrun=yes -> si le logiciel n'est pas lance,
-        #    les ecritures de hub4com sont jetees au lieu de rester en attente. Sans cela, la file
-        #    d'ecriture de hub4com se remplit et le hub cesse de lire la radio : les AUTRES logiciels
-        #    (ex. HRD) ne recoivent plus rien tant que celui-ci (ex. OpsLog) n'a pas ouvert son port.
+        # Reglages attendus (voir ADR-0018) :
+        #  - cote logiciel (COMxx) : EmuBR=no, EmuOverrun=yes -> si le logiciel n'est pas lance, ce que
+        #    hub4com lui envoie est jete (tampon de reception du port). Sans cela com0com fait attendre
+        #    indefiniment l'ecriture de hub4com vers HUBxx, qui ne traite plus rien : les AUTRES
+        #    logiciels (ex. HRD) se figent tant que celui-ci (ex. OpsLog) n'a pas ouvert son port.
+        #  - cote hub (HUBxx)      : EmuBR=yes, EmuOverrun=no -> cadencement au debit du partage, recommande
+        #    par la FAQ com0com pour le port emetteur quand le recepteur est en EmuOverrun=yes.
         foreach ($m in [regex]::Matches($list, "(CNC[AB]\d+)\s+PortName=(COM$n|$(Hub-Name $n))\b[^\r\n]*")) {
             $id = $m.Groups[1].Value
             $name = $m.Groups[2].Value
-            if ($name -eq "COM$n") { $want = "EmuBR=no,EmuOverrun=no" } else { $want = "EmuBR=no,EmuOverrun=yes" }
+            if ($name -eq "COM$n") { $want = "EmuBR=no,EmuOverrun=yes" } else { $want = "EmuBR=yes,EmuOverrun=no" }
             $ok = $true
             foreach ($kv in $want.Split(",")) {
                 $k = $kv.Split("=")[0]
@@ -232,7 +233,7 @@ function Ensure-Pair($dir, $n) {
         return
     }
     Log "Creation de la paire COM$n <-> $(Hub-Name $n) ..."
-    $out = Run-Setupc $dir @("--silent", "install", "PortName=COM$n,EmuBR=no,EmuOverrun=no", "PortName=$(Hub-Name $n),EmuBR=no,EmuOverrun=yes")
+    $out = Run-Setupc $dir @("--silent", "install", "PortName=COM$n,EmuBR=no,EmuOverrun=yes", "PortName=$(Hub-Name $n),EmuBR=yes,EmuOverrun=no")
     if ($out.Trim()) { Log $out.Trim() }
     if ($out -match "ERROR") { throw "La creation de la paire COM$n a echoue (voir journal)." }
     Start-Sleep -Seconds 2
@@ -590,7 +591,7 @@ function Scheduled-BTReset {
 
 # --- Interface ---# --- Interface ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "PartageCOM V1.04 @F5PBG 2026 - Partage de port série"
+$form.Text = "PartageCOM V1.05 @F5PBG 2026 - Partage de port série"
 $form.Size = New-Object System.Drawing.Size(520, 640)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedSingle"
