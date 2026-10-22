@@ -167,3 +167,13 @@ d'architecture correspondantes sont dans `docs/adr/`.
     repasser par « Aucun »). Rouge = coupé ; visible seulement si un COM est
     choisi. Menus décalés à gauche pour insérer la colonne de boutons, sans
     agrandir la fenêtre. → ADR-0017.
+
+## Suite (v1.03)
+
+53. **HRD se fige quand OpsLog n'est pas lancé.** Cause : avec
+    `EmuOverrun=no` des deux côtés, l'écriture de hub4com vers le HUBxx dont
+    le COMxx n'est ouvert par personne reste en attente ; la file d'écriture
+    se remplit et hub4com cesse de lire la radio → plus rien pour aucun
+    logiciel. Correctif : `EmuOverrun=yes` sur l'extrémité HUBxx seulement
+    (COMxx reste en `no`), `Ensure-Pair` corrige les paires existantes au
+    démarrage. → ADR-0018.
