@@ -15,6 +15,10 @@
   (`CiTool --remove-policy {8F9CB695-5D48-48D6-A329-7202B44607E3}` + redémarrage). **Jamais essayé sur un vrai
   Windows 11 en mode application** : en attendre le retour de l'utilisateur (`citool -lp` sur sa machine).
   Aucun pilote de ports virtuels gratuit signé Microsoft trouvé (VSerial, HHD gratuit écartés).
+- **Si le correspondant signale un échec** (message déjà envoyé le 2026-12-17) il doit fournir : `PartageCOM.log`, `citool -lp`
+  avant/après redémarrage, `Get-PnpDevice -Class CNCPorts | fl Status,InstanceId,Problem*`, événements CodeIntegrity
+  3004/3076/3077/3091 (`Get-WinEvent`), `winver`, texte exact de l'erreur, redémarrage fait ou non. Si `citool` est absent :
+  Windows sans la mise à jour de juillet 2026 → procédure manuelle (ADR-0019 / page Microsoft « The Windows Driver Policy »).
 - Tests : copies isolées, ne pas piloter la vraie station. Ce poste de développement est sous Windows 10.
 - Historique détaillé : `CHAT.md` (points 1 à 56), décisions : `docs/adr/` (0001 à 0019). Lire seulement le point voulu.
 
