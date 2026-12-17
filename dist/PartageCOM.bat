@@ -191,6 +191,28 @@ function Install-Components {
     return $dir
 }
 
+# Windows 11 (mise a jour d'avril 2026) ne fait plus confiance aux anciens pilotes "cross-signes",
+# dont com0com 3.0.0.0 : le pilote reste arrete (code 52) et les ports HUBxx n'existent pas.
+# Retourne un texte explicatif si c'est le cas, sinon $null (voir ADR-0019).
+function Test-Com0comBloque {
+    $bad = @()
+    try {
+        $bad = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.DeviceID -like 'ROOT\COM0COM\*' -and $_.ConfigManagerErrorCode -ne 0 })
+    } catch { return $null }
+    if ($bad.Count -eq 0) { return $null }
+    foreach ($d in $bad) { Log ("Peripherique {0} : code d'erreur Windows {1}" -f $d.DeviceID, $d.ConfigManagerErrorCode) }
+    try {
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3004, 3033, 3077 } -MaxEvents 30 -ErrorAction Stop | Where-Object { $_.Message -match 'com0com' } | Select-Object -First 3)
+        foreach ($e in $ev) { Log ("Integrite du code (evenement {0}) : {1}" -f $e.Id, (($e.Message -split "`r?`n")[0])) }
+    } catch {}
+    return ("Windows refuse de charger le pilote com0com (code d'erreur {0}).`r`n`r`n" +
+        "Cause probable : depuis la mise a jour d'avril 2026, Windows 11 n'accorde plus sa confiance aux anciens pilotes signes par l'ancien programme de signature croisee, dont com0com 3.0.0.0. Il n'existe pas de version de com0com signee par Microsoft.`r`n`r`n" +
+        "Les ports virtuels ne peuvent donc pas etre crees. Aucun reglage de PartageCOM n'y change rien.`r`n`r`n" +
+        "Solution qui GARDE Secure Boot et l'integrite de la memoire : retirer uniquement la politique Windows des pilotes signes par l'ancien programme. Dans un PowerShell administrateur (Windows avec la mise a jour de juillet 2026 ou plus recente) :`r`n" +
+        "  CiTool.exe --remove-policy `"{{8F9CB695-5D48-48D6-A329-7202B44607E3}}`"`r`n" +
+        "puis redemarrer l'ordinateur et relancer PartageCOM. Detail : ADR-0019 et https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy") -f $bad[0].ConfigManagerErrorCode
+}
+
 function Hub-Name($n) { return "HUB$n" }
 
 # Execute setupc.exe DEPUIS le dossier com0com (indispensable, voir plus haut)
@@ -257,6 +279,8 @@ function Start-Partage {
         $dir = Install-Components
         $hub = Join-Path $dir "hub4com.exe"
         foreach ($v in $vports) { Ensure-Pair $dir $v }
+        $bloque = Test-Com0comBloque
+        if ($bloque) { throw $bloque }
 
         $hubPorts = ($vports | ForEach-Object { "\\.\$(Hub-Name $_)" }) -join " "
         # --no-default-fc-route=0:All : pas de contre-flux entre les routes. Sans cela, quand la file d'ecriture
@@ -591,7 +615,7 @@ function Scheduled-BTReset {
 
 # --- Interface ---# --- Interface ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "PartageCOM V1.05 @F5PBG 2026 - Partage de port série"
+$form.Text = "PartageCOM V1.06 @F5PBG 2026 - Partage de port série"
 $form.Size = New-Object System.Drawing.Size(520, 640)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedSingle"

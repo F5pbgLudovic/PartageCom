@@ -194,3 +194,11 @@ d'architecture correspondantes sont dans `docs/adr/`.
     faut `EmuOverrun=yes` sur le port **récepteur**, c'est-à-dire COMxx (côté
     logiciel), et non HUBxx comme fait en v1.03 ; et `EmuBR=yes` sur le port
     émetteur HUBxx. → ADR-0018 réécrit, ADR-0004 remplacé.
+
+## Suite (v1.06)
+
+56. **Windows 11 refuse com0com** (retour utilisateur : erreur 52, CodeIntegrity 3004, Secure
+    Boot + HVCI). Cause : fin de confiance de Windows pour les pilotes à signature croisée
+    (avril 2026). Ajout d'un diagnostic dans l'application + commande CiTool qui garde
+    Secure Boot et HVCI. Second fournisseur de ports gratuit et signé : aucun trouvé.
+    → ADR-0019.
