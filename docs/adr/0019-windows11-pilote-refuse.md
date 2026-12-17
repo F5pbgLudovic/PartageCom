@@ -23,7 +23,10 @@ individuel. » (aucun com0com signé WHCP n'existe : FAQ com0com).
    politique des pilotes cross-signés :
    `CiTool.exe --remove-policy "{8F9CB695-5D48-48D6-A329-7202B44607E3}"` puis redémarrer
    (Windows avec la mise à jour de juillet 2026 ou plus récente ; sinon procédure
-   Microsoft avec Secure Boot coupé temporairement). PartageCOM ne l'exécute JAMAIS lui-même.
+   Microsoft avec Secure Boot coupé temporairement). PartageCOM la propose dans une boîte Oui/Non (`Autoriser-Com0com`), une seule fois, avec explication ;
+   il ne la lance qu'après accord, jamais en démarrage automatique, puis propose le redémarrage.
+   Si `CiTool.exe` est absent (Windows sans la mise à jour de juillet 2026), il affiche la procédure manuelle.
+   NON essayé sur un vrai Windows 11 en mode application.
 
 ## Pistes écartées / à l'étude
 - Aucun pilote de port virtuel gratuit et signé Microsoft confirmé (2026-12-17).

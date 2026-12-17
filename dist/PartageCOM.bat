@@ -213,6 +213,34 @@ function Test-Com0comBloque {
         "puis redemarrer l'ordinateur et relancer PartageCOM. Detail : ADR-0019 et https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy") -f $bad[0].ConfigManagerErrorCode
 }
 
+# Propose a l'utilisateur d'autoriser com0com : retire la SEULE politique Windows des pilotes a signature
+# croisee (Secure Boot et integrite de la memoire restent actifs). Une confirmation, puis un redemarrage.
+# Retourne $true si la politique a ete retiree (redemarrage necessaire). Voir ADR-0019.
+function Autoriser-Com0com($explication) {
+    $guid = "{8F9CB695-5D48-48D6-A329-7202B44607E3}"
+    $citool = Join-Path $env:windir "System32\CiTool.exe"
+    if ($env:PARTAGECOM_AUTO -eq "/auto") { Log "Demarrage automatique : pas de question posee (lancez PartageCOM a la main)."; return $false }
+    if (-not (Test-Path $citool)) {
+        Log "CiTool.exe absent : retrait automatique impossible (Windows sans la mise a jour de juillet 2026)."
+        return $false
+    }
+    $q = "Windows 11 refuse le pilote com0com (pilote a signature ancienne), necessaire a PartageCOM.`r`n`r`n" +
+         "PartageCOM peut autoriser ce type de pilote en retirant UNIQUEMENT la regle Windows qui les bloque. " +
+         "Secure Boot et l'integrite de la memoire restent actifs.`r`n`r`n" +
+         "Un redemarrage de l'ordinateur sera ensuite necessaire.`r`n`r`nAutoriser maintenant ?"
+    $r = [System.Windows.Forms.MessageBox]::Show($q, "PartageCOM - F5PBG", "YesNo", "Question")
+    if ($r -ne "Yes") { Log "Autorisation refusee par l'utilisateur."; return $false }
+    Log "Retrait de la politique Windows $guid (CiTool)..."
+    try { $out = & $citool --remove-policy $guid 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
+    if ($out.Trim()) { Log $out.Trim() }
+    Log "CiTool : code de sortie $code"
+    if ($code -ne 0) { return $false }
+    Set-Problem "Redemarrage necessaire apres autorisation du pilote com0com"
+    $r2 = [System.Windows.Forms.MessageBox]::Show("Autorisation faite. Redemarrer l'ordinateur maintenant ?`r`n`r`nApres le redemarrage, relancez PartageCOM et cliquez sur MARCHE.", "PartageCOM - F5PBG", "YesNo", "Question")
+    if ($r2 -eq "Yes") { Log "Redemarrage de l'ordinateur."; Restart-Computer -Force }
+    return $true
+}
+
 function Hub-Name($n) { return "HUB$n" }
 
 # Execute setupc.exe DEPUIS le dossier com0com (indispensable, voir plus haut)
@@ -280,7 +308,10 @@ function Start-Partage {
         $hub = Join-Path $dir "hub4com.exe"
         foreach ($v in $vports) { Ensure-Pair $dir $v }
         $bloque = Test-Com0comBloque
-        if ($bloque) { throw $bloque }
+        if ($bloque) {
+            if (Autoriser-Com0com $bloque) { Set-Etat $false; return }
+            throw $bloque
+        }
 
         $hubPorts = ($vports | ForEach-Object { "\\.\$(Hub-Name $_)" }) -join " "
         # --no-default-fc-route=0:All : pas de contre-flux entre les routes. Sans cela, quand la file d'ecriture
