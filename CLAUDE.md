@@ -1,5 +1,25 @@
 # CLAUDE.md — règles de travail sur PartageCOM
 
+## REPRISE RAPIDE (lire ceci seulement pour reprendre)
+
+- **Version courante : 1.06** (2026-12-17). Prochaine : 1.07. Titre de fenêtre dans `src/gui.ps1` (`PartageCOM V1.06 ...`).
+- **Build** : `python build.py` (Python 3.12 : `C:\Users\Ludovic\AppData\Local\Programs\Python\Python312\python.exe`,
+  `python3` ne marche pas ici) → `dist/PartageCOM.bat`. Commiter `src/gui.ps1` ET `dist/PartageCOM.bat`.
+- **GitHub** : https://github.com/F5pbgLudovic/PartageCom (public, branche `master`). Push :
+  `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master` (+ le tag),
+  PATH avec `C:\Program Files\Git\cmd` et `C:\Program Files\GitHub CLI`.
+  Release : `gh release create vX.XX dist/PartageCOM.bat -R F5pbgLudovic/PartageCom --title "PartageCOM vX.XX" --notes-file notes.md --latest`,
+  puis re-télécharger et comparer le SHA-256. Notes : même format que v1.02 (Installation, Nouveautés, composants tiers, English, « 73 de F5PBG »).
+- **Dernier sujet : Windows 11 refuse com0com** (avril 2026, pilote à signature croisée, erreur 52). Voir ADR-0019.
+  PartageCOM détecte (`Test-Com0comBloque`), propose en une boîte Oui/Non `Autoriser-Com0com`
+  (`CiTool --remove-policy {8F9CB695-5D48-48D6-A329-7202B44607E3}` + redémarrage). **Jamais essayé sur un vrai
+  Windows 11 en mode application** : en attendre le retour de l'utilisateur (`citool -lp` sur sa machine).
+  Aucun pilote de ports virtuels gratuit signé Microsoft trouvé (VSerial, HHD gratuit écartés).
+- Tests : copies isolées, ne pas piloter la vraie station. Ce poste de développement est sous Windows 10.
+- Historique détaillé : `CHAT.md` (points 1 à 56), décisions : `docs/adr/` (0001 à 0019). Lire seulement le point voulu.
+
+---
+
 Ce fichier consigne les conventions à respecter pour modifier ce projet.
 Il s'adresse à toute personne (ou IA) qui reprend le code.
 
@@ -94,7 +114,7 @@ Ne pas réintroduire de sondage périodique de la radio.
 
 ## Produit / nommage
 
-- Titre de fenêtre : `PartageCOM V1.05 @F5PBG 2026 - Partage de port série`.
+- Titre de fenêtre : `PartageCOM V1.06 @F5PBG 2026 - Partage de port série`.
 - Ne pas renommer les commandes/libellés visibles sans accord explicite
   (ex. « Réinitialisation automatique Bluetooth », « Réinitialiser la
   liaison », « Périphérique Bluetooth à redémarrer si nécessaire »).

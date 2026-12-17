@@ -202,3 +202,5 @@ d'architecture correspondantes sont dans `docs/adr/`.
     (avril 2026). Ajout d'un diagnostic dans l'application + commande CiTool qui garde
     Secure Boot et HVCI. Second fournisseur de ports gratuit et signé : aucun trouvé.
     → ADR-0019.
+    Suite : bouton unique Oui/Non `Autoriser-Com0com` (CiTool + redémarrage), détection limitée
+    aux codes 37/38/39/52, docs FR/EN et reprise rapide (CLAUDE.md), release v1.06.
