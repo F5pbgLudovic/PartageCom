@@ -197,7 +197,7 @@ function Install-Components {
 function Test-Com0comBloque {
     $bad = @()
     try {
-        $bad = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.DeviceID -like 'ROOT\COM0COM\*' -and $_.ConfigManagerErrorCode -ne 0 })
+        $bad = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.DeviceID -like 'ROOT\COM0COM\*' -and @(37,38,39,52) -contains [int]$_.ConfigManagerErrorCode })
     } catch { return $null }
     if ($bad.Count -eq 0) { return $null }
     foreach ($d in $bad) { Log ("Peripherique {0} : code d'erreur Windows {1}" -f $d.DeviceID, $d.ConfigManagerErrorCode) }
