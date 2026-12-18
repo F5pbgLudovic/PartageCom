@@ -12,8 +12,9 @@
   puis re-télécharger et comparer le SHA-256. Notes : même format que v1.02 (Installation, Nouveautés, composants tiers, English, « 73 de F5PBG »).
 - **Dernier sujet : Windows 11 refuse com0com** (avril 2026, pilote à signature croisée, erreur 52). Voir ADR-0019.
   PartageCOM détecte (`Test-Com0comBloque`), propose en une boîte Oui/Non `Autoriser-Com0com`
-  (`CiTool --remove-policy {8F9CB695-5D48-48D6-A329-7202B44607E3}` + redémarrage). **Jamais essayé sur un vrai
-  Windows 11 en mode application** : en attendre le retour de l'utilisateur (`citool -lp` sur sa machine).
+  (`CiTool --remove-policy {8F9CB695-5D48-48D6-A329-7202B44607E3}` + redémarrage). **Retour 2026-12-18 : 1.06 fonctionne sur un Windows 11 Famille** sans toucher aux politiques (`citool -lp` : les 2 politiques
+  encore appliquées ; probablement encore en mode audit, ou pilote oem96 signé Microsoft). Le bouton CiTool n'a PAS été exercé :
+  toujours non validé en mode application ; stabilité après redémarrages à reconfirmer (voir ADR-0019).
   Aucun pilote de ports virtuels gratuit signé Microsoft trouvé (VSerial, HHD gratuit écartés).
 - **Si le correspondant signale un échec** (message déjà envoyé le 2026-12-17) il doit fournir : `PartageCOM.log`, `citool -lp`
   avant/après redémarrage, `Get-PnpDevice -Class CNCPorts | fl Status,InstanceId,Problem*`, événements CodeIntegrity

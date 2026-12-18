@@ -36,6 +36,16 @@ individuel. » (aucun com0com signé WHCP n'existe : FAQ com0com).
   (pas de ports permanents ni de noms choisis, usage commercial interdit). Non retenu.
 - SerialLoom / pilotes WHQL commerciaux : non vérifiés.
 
+## Retour du correspondant (2026-12-18) - Windows 11 Famille
+PartageCOM 1.06 FONCTIONNE chez lui, sans toucher aux politiques de sécurité :
+- 6 périphériques com0com présents et OK (ROOT\COM0COM\0000/0001, 4 ports CNCA/CNCB), paires COM14/HUB14 et COM15/HUB15 ;
+- `sc query com0com` : RUNNING ; `Win32_PnPSignedDriver` : oem96.inf signé Microsoft (WHCP), oem93/oem94.inf non signés ;
+- `citool -lp` : « Cross Certificates ... Audit Policy » et « Windows Driver Policy » TOUJOURS appliquées (rien retiré).
+Interprétation (non prouvée) : la politique est encore en mode audit (avant 250 h de marche et 3 redémarrages),
+ou un pilote signé Microsoft a été retenu. Le bouton Autoriser-Com0com n'a donc PAS été exercé : il reste
+non validé en mode application. Non vérifié : stabilité après redémarrage, pilote réellement chargé par périphérique,
+cohabitation des anciens oem93/94 non signés.
+
 ## À faire
-Vérifier la politique réellement active chez l'utilisateur (`citool -lp`) et l'événement
-exact au chargement ; essai de la commande CiTool sur sa machine.
+Redemander à ce correspondant, après plusieurs jours et redémarrages : `citool -lp`, état des ports (`Get-PnpDevice -Class CNCPorts`),
+événements CodeIntegrity 3076/3077. Si erreur 52 apparaît, le bouton prendra le relais (voir CLAUDE.md, checklist).

@@ -204,3 +204,5 @@ d'architecture correspondantes sont dans `docs/adr/`.
     → ADR-0019.
     Suite : bouton unique Oui/Non `Autoriser-Com0com` (CiTool + redémarrage), détection limitée
     aux codes 37/38/39/52, docs FR/EN et reprise rapide (CLAUDE.md), release v1.06.
+
+57. Retour 2026-12-18 : 1.06 fonctionne sur Windows 11 Famille sans modifier les politiques (audit probable) ; bouton CiTool non exercé ; docs ADR-0019 et CLAUDE.md mises à jour.
