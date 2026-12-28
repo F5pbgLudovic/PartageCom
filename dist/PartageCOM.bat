@@ -201,6 +201,8 @@ function Test-Com0comBloque {
     } catch { return $null }
     if ($bad.Count -eq 0) { return $null }
     foreach ($d in $bad) { Log ("Peripherique {0} : code d'erreur Windows {1}" -f $d.DeviceID, $d.ConfigManagerErrorCode) }
+    $script:codeRefus = [int]$bad[0].ConfigManagerErrorCode   # pour la fenetre d'explication (Explique-Refus)
+    LogFile ("Etat de Windows : " + (Get-EtatWindows))
     try {
         $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3004, 3033, 3077 } -MaxEvents 30 -ErrorAction Stop | Where-Object { $_.Message -match 'com0com' } | Select-Object -First 3)
         foreach ($e in $ev) { Log ("Integrite du code (evenement {0}) : {1}" -f $e.Id, (($e.Message -split "`r?`n")[0])) }
@@ -213,32 +215,150 @@ function Test-Com0comBloque {
         "puis redemarrer l'ordinateur et relancer PartageCOM. Detail : ADR-0019 et https://support.microsoft.com/en-us/windows/hardware/drivers/the-windows-driver-policy") -f $bad[0].ConfigManagerErrorCode
 }
 
+# Version de Windows, Secure Boot et valeurs de la regle des pilotes (lecture seule) : notees dans le journal
+# quand com0com est refuse, pour comprendre le blocage d'apres le journal envoye par un utilisateur.
+function Get-EtatWindows {
+    $r = "Windows"
+    try { $k = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop; $r = "Windows $($k.DisplayVersion) ($($k.CurrentBuild).$($k.UBR))" } catch {}
+    try { $k = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -ErrorAction Stop; if ($k.UEFISecureBootEnabled) { $r += ", Secure Boot actif" } else { $r += ", Secure Boot coupe" } } catch {}
+    try {
+        $k = Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\WhqlOnlyEvaluation' -ErrorAction Stop
+        foreach ($n in $k.GetValueNames()) { $v = $k.GetValue($n); if ($v -is [int] -or $v -is [long]) { $r += ", $n = $v" } }
+    } catch {}
+    return $r
+}
+
+# Retrait de la regle deja fait par PartageCOM ? Sa date reste dans les reglages tant que com0com est refuse.
+# "attente"    : l'ordinateur n'a pas redemarre depuis ;
+# "sans effet" : il a redemarre et com0com est encore refuse ;
+# ""           : rien de note (ou date illisible) -> PartageCOM propose le retrait.
+function Etat-Retrait {
+    if (-not $cfg.RegleRetiree) { return "" }
+    try {
+        $fait = [datetime]::ParseExact([string]$cfg.RegleRetiree, "s", [Globalization.CultureInfo]::InvariantCulture)
+        $allume = (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime
+    } catch { return "" }
+    if (-not $allume) { return "" }
+    if ($allume -gt $fait) { return "sans effet" }
+    return "attente"
+}
+
+# Regle retiree : il faut un vrai redemarrage (avec le demarrage rapide, "Arreter" garde les pilotes en memoire).
+function Demande-Redemarrage($debut) {
+    Set-Problem "Redemarrage necessaire apres autorisation du pilote com0com"
+    $r2 = [System.Windows.Forms.MessageBox]::Show("$debut Redémarrer l'ordinateur maintenant ?`r`n`r`nEnregistrez d'abord votre travail : les autres programmes seront fermés. Après le redémarrage, relancez PartageCOM et cliquez sur MARCHE.`r`n`r`nPour le faire plus tard, choisissez « Redémarrer » dans Windows, et non « Arrêter ».", "PartageCOM - F5PBG", "YesNo", "Question")
+    if ($r2 -eq "Yes") { Log "Redemarrage de l'ordinateur."; Restart-Computer -Force }
+    return $true
+}
+
 # Propose a l'utilisateur d'autoriser com0com : retire la SEULE politique Windows des pilotes a signature
 # croisee (Secure Boot et integrite de la memoire restent actifs). Une confirmation, puis un redemarrage.
-# Retourne $true si la politique a ete retiree (redemarrage necessaire). Voir ADR-0019.
+# Retourne $true si la politique a ete retiree (redemarrage necessaire) ; sinon $script:suiteRetrait dit
+# pourquoi, pour la fenetre d'explication (Explique-Refus). Voir ADR-0019.
+$script:suiteRetrait = ""
 function Autoriser-Com0com($explication) {
     $guid = "{8F9CB695-5D48-48D6-A329-7202B44607E3}"
     $citool = Join-Path $env:windir "System32\CiTool.exe"
-    if ($env:PARTAGECOM_AUTO -eq "/auto") { Log "Demarrage automatique : pas de question posee (lancez PartageCOM a la main)."; return $false }
+    $deja = Etat-Retrait
+    if ($deja -eq "attente") { return (Demande-Redemarrage "La règle est déjà retirée, il reste à redémarrer.") }
+    if ($deja -eq "sans effet") {
+        # L'expliquer une fois ; la date est oubliee, donc le prochain clic sur MARCHE propose un nouvel essai.
+        Log "Regle Windows retiree le $($cfg.RegleRetiree), mais com0com est encore refuse apres le redemarrage."
+        $cfg.Remove("RegleRetiree"); Save-Config
+        $script:suiteRetrait = "sans effet"; return $false
+    }
+    if ($env:PARTAGECOM_AUTO -eq "/auto") { Log "Demarrage automatique : pas de question posee (lancez PartageCOM a la main)."; $script:suiteRetrait = "auto"; return $false }
     if (-not (Test-Path $citool)) {
         Log "CiTool.exe absent : retrait automatique impossible (Windows sans la mise a jour de juillet 2026)."
-        return $false
+        $script:suiteRetrait = "absent"; return $false
     }
-    $q = "Windows 11 refuse le pilote com0com (pilote a signature ancienne), necessaire a PartageCOM.`r`n`r`n" +
-         "PartageCOM peut autoriser ce type de pilote en retirant UNIQUEMENT la regle Windows qui les bloque. " +
-         "Secure Boot et l'integrite de la memoire restent actifs.`r`n`r`n" +
-         "Un redemarrage de l'ordinateur sera ensuite necessaire.`r`n`r`nAutoriser maintenant ?"
+    $q = "Windows 11 refuse le pilote com0com (pilote à signature ancienne), nécessaire à PartageCOM.`r`n`r`n" +
+         "PartageCOM peut autoriser ce type de pilote en retirant UNIQUEMENT la règle Windows qui les bloque. " +
+         "Secure Boot et l'intégrité de la mémoire restent actifs. Microsoft prévient que l'ordinateur est alors moins bien protégé.`r`n`r`n" +
+         "Un redémarrage de l'ordinateur sera ensuite nécessaire.`r`n`r`nAutoriser maintenant ?"
     $r = [System.Windows.Forms.MessageBox]::Show($q, "PartageCOM - F5PBG", "YesNo", "Question")
-    if ($r -ne "Yes") { Log "Autorisation refusee par l'utilisateur."; return $false }
+    if ($r -ne "Yes") { Log "Autorisation refusee par l'utilisateur."; $script:suiteRetrait = "non"; return $false }
     Log "Retrait de la politique Windows $guid (CiTool)..."
-    try { $out = & $citool --remove-policy $guid 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
+    # La ligne vide envoyee a CiTool est une precaution : la console etant masquee, personne ne pourrait
+    # appuyer sur Entree s'il l'attendait, et PartageCOM resterait fige.
+    try { $out = "" | & $citool --remove-policy $guid 2>&1 | Out-String; $code = $LASTEXITCODE } catch { $out = $_.Exception.Message; $code = 1 }
     if ($out.Trim()) { Log $out.Trim() }
     Log "CiTool : code de sortie $code"
-    if ($code -ne 0) { return $false }
-    Set-Problem "Redemarrage necessaire apres autorisation du pilote com0com"
-    $r2 = [System.Windows.Forms.MessageBox]::Show("Autorisation faite. Redemarrer l'ordinateur maintenant ?`r`n`r`nApres le redemarrage, relancez PartageCOM et cliquez sur MARCHE.", "PartageCOM - F5PBG", "YesNo", "Question")
-    if ($r2 -eq "Yes") { Log "Redemarrage de l'ordinateur."; Restart-Computer -Force }
-    return $true
+    if ($code -ne 0) { $script:suiteRetrait = "CiTool, code $code"; return $false }
+    $cfg.RegleRetiree = (Get-Date).ToString("s"); Save-Config
+    return (Demande-Redemarrage "Autorisation faite.")
+}
+
+# Fenetre d'explication, quand la regle n'a pas pu etre retiree : ce qui s'est passe ($suite), la cause, puis
+# deux solutions. Elle ne change rien a Windows.
+$script:PageMicrosoft = "https://support.microsoft.com/fr-fr/windows/hardware/drivers/the-windows-driver-policy"
+function New-RefusForm($code, $suite) {
+    $d = New-Object System.Windows.Forms.Form
+    $d.Text = "PartageCOM - com0com refusé par Windows"
+    $d.FormBorderStyle = "FixedDialog"; $d.MaximizeBox = $false; $d.MinimizeBox = $false
+    $d.StartPosition = "CenterParent"; $d.ShowInTaskbar = $false
+    $d.Font = New-Object System.Drawing.Font("Segoe UI", 9)
+    $d.ClientSize = New-Object System.Drawing.Size(560, 100)
+    $script:refusY = 14
+    $ajoute = {
+        param($texte, $titre)
+        $l = New-Object System.Windows.Forms.Label
+        $l.Text = $texte; $l.AutoSize = $true
+        $l.MaximumSize = New-Object System.Drawing.Size(528, 0)
+        $l.Location = New-Object System.Drawing.Point(16, $script:refusY)
+        if ($titre) { $l.Font = New-Object System.Drawing.Font("Segoe UI", 9.75, [System.Drawing.FontStyle]::Bold) }
+        $d.Controls.Add($l)
+        $script:refusY += $l.PreferredHeight + $(if ($titre) { 4 } else { 12 })
+    }
+    $regle = "la règle de Windows qui bloque ce pilote"
+    $fait = switch ($suite) {
+        "non"        { "Vous avez choisi de garder $regle. Un nouveau clic sur MARCHE vous reposera la question." }
+        "absent"     { "PartageCOM n'a pas pu retirer $regle : CiTool, l'outil de Windows qui le permet, manque sur cet ordinateur." }
+        "auto"       { "Au démarrage automatique, PartageCOM ne propose pas de retirer $regle : fermez-le, lancez-le vous-même, puis cliquez sur MARCHE." }
+        "sans effet" { "PartageCOM a retiré $regle, mais Windows le refuse encore après le redémarrage. Un nouveau clic sur MARCHE vous proposera un autre essai." }
+        default      { "PartageCOM a essayé de retirer $regle, mais Windows ne l'a pas permis ($suite)." }
+    }
+    & $ajoute "Windows refuse le pilote com0com (code d'erreur $code)" $true
+    & $ajoute "$fait Le partage n'a pas été lancé." $false
+    & $ajoute "Depuis sa mise à jour d'avril 2026, Windows 11 bloque ce pilote ancien, nécessaire aux ports virtuels. Vos réglages ne sont pas en cause, et lancer PartageCOM ou com0com en administrateur n'y change rien." $false
+    & $ajoute "1. Sans rien changer à Windows : se passer des ports virtuels" $true
+    & $ajoute "Certains logiciels savent partager le poste sans port virtuel : par OmniRig, ou par le réseau de l'ordinateur (adresse 127.0.0.1) quand le logiciel qui tient le poste a un serveur, comme HamRadioLink." $false
+    & $ajoute "2. Garder les ports virtuels : désactiver vous-même ce blocage de Windows" $true
+    & $ajoute "Microsoft donne la marche à suivre sur sa page, à la question « Comment faire désactiver la stratégie de pilote Windows ? ». Microsoft prévient que l'ordinateur est alors moins bien protégé : à vous de décider. Après le redémarrage, relancez PartageCOM et cliquez sur MARCHE." $false
+    $page = New-Object System.Windows.Forms.Button
+    $page.Text = "Ouvrir la page de Microsoft"; $page.Size = New-Object System.Drawing.Size(200, 30)
+    $page.Location = New-Object System.Drawing.Point(16, ($script:refusY + 2))
+    $page.Add_Click({
+        # explorer.exe : le navigateur s'ouvre avec les droits normaux de l'utilisateur, pas en administrateur
+        try { Start-Process explorer.exe -ArgumentList ('"' + $script:PageMicrosoft + '"') }
+        catch { [System.Windows.Forms.MessageBox]::Show("Page à ouvrir dans votre navigateur :`r`n$($script:PageMicrosoft)", "PartageCOM - F5PBG", "OK", "Information") | Out-Null }
+    })
+    $d.Controls.Add($page)
+    $fin = New-Object System.Windows.Forms.Button
+    $fin.Text = "Fermer"; $fin.Size = New-Object System.Drawing.Size(100, 30)
+    $fin.Location = New-Object System.Drawing.Point(444, ($script:refusY + 2))
+    $fin.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $d.Controls.Add($fin)
+    $d.AcceptButton = $fin; $d.CancelButton = $fin; $d.ActiveControl = $fin
+    $d.ClientSize = New-Object System.Drawing.Size(560, ($script:refusY + 46))
+    return $d
+}
+
+# La regle n'a pas pu etre retiree : meme suite que toute erreur de Start-Partage (journal, incident, partage
+# arrete), mais la fenetre d'explication remplace le message. Si elle ne s'ouvre pas, le message s'affiche.
+function Explique-Refus($explication) {
+    Log "ERREUR : $explication"
+    Set-Problem $explication
+    try {
+        $dlg = New-RefusForm $script:codeRefus $script:suiteRetrait
+        $dlg.TopMost = $form.TopMost
+        [void]$dlg.ShowDialog($form)
+        $dlg.Dispose()
+    } catch {
+        LogFile "Fenetre d'explication impossible : $($_.Exception.Message)"
+        [System.Windows.Forms.MessageBox]::Show($explication, "PartageCOM - F5PBG", "OK", "Error") | Out-Null
+    }
+    Set-Etat $false
 }
 
 function Hub-Name($n) { return "HUB$n" }
@@ -310,8 +430,10 @@ function Start-Partage {
         $bloque = Test-Com0comBloque
         if ($bloque) {
             if (Autoriser-Com0com $bloque) { Set-Etat $false; return }
-            throw $bloque
+            Explique-Refus $bloque
+            return
         }
+        if ($cfg.RegleRetiree) { Log "com0com n'est plus refuse : le retrait de la regle Windows a reussi."; $cfg.Remove("RegleRetiree"); Save-Config }
 
         $hubPorts = ($vports | ForEach-Object { "\\.\$(Hub-Name $_)" }) -join " "
         # --no-default-fc-route=0:All : pas de contre-flux entre les routes. Sans cela, quand la file d'ecriture
@@ -646,7 +768,7 @@ function Scheduled-BTReset {
 
 # --- Interface ---# --- Interface ---
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "PartageCOM V1.06 @F5PBG 2026 - Partage de port série"
+$form.Text = "PartageCOM V1.07 @F5PBG 2026 - Partage de port série"
 $form.Size = New-Object System.Drawing.Size(520, 640)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedSingle"

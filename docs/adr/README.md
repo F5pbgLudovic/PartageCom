@@ -25,4 +25,4 @@ Conséquences. Voir CLAUDE.md pour les conventions du projet.
 | 0016 | Garde-fous du démarrage automatique |
 | 0017 | Bouton Désactivé ports 3/4/5 |
 | 0018 | EmuOverrun côté COMxx, EmuBR côté HUBxx |
-| 0019 | Windows 11 refuse com0com (signature croisée) |
+| 0019 | Windows 11 refuse com0com (signature croisée) : essayer de retirer la règle, sinon expliquer |

@@ -206,3 +206,10 @@ d'architecture correspondantes sont dans `docs/adr/`.
     aux codes 37/38/39/52, docs FR/EN et reprise rapide (CLAUDE.md), release v1.06.
 
 57. Retour 2026-12-18 : 1.06 fonctionne sur Windows 11 Famille sans modifier les politiques (audit probable) ; bouton CiTool non exercé ; docs ADR-0019 et CLAUDE.md mises à jour.
+
+## Suite (v1.07)
+
+58. **Le retrait de la règle Windows échoue chez un utilisateur** (HamRadioLink, même commande : CiTool, code 1),
+    alors qu'il marche chez d'autres. L'auteur veut garder l'essai de retrait : la 1.07 refait donc exactement la
+    1.06, et n'explique la situation (fenêtre avec deux solutions) que si le retrait échoue. Essai simulé
+    `tests/essai-refus.ps1`, avec comparaison étape par étape à la 1.06. → ADR-0019, complément.

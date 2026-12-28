@@ -2,26 +2,27 @@
 
 ## REPRISE RAPIDE (lire ceci seulement pour reprendre)
 
-- **Version courante : 1.06** (2026-12-17). Prochaine : 1.07. Titre de fenêtre dans `src/gui.ps1` (`PartageCOM V1.06 ...`).
-- **Build** : `python build.py` (Python 3.12 : `C:\Users\Ludovic\AppData\Local\Programs\Python\Python312\python.exe`,
+- **État : 1.07 publiée le 2026-12-28 (étiquette v1.07), rien en cours.** Prochaine : 1.08. Le numéro est dans le titre
+  de la fenêtre (`src/gui.ps1`).
+- **Construire** : `python build.py` avec Python 3.12 (`%LOCALAPPDATA%\Programs\Python\Python312\python.exe` ;
   `python3` ne marche pas ici) → `dist/PartageCOM.bat`. Commiter `src/gui.ps1` ET `dist/PartageCOM.bat`.
-- **GitHub** : https://github.com/F5pbgLudovic/PartageCom (public, branche `master`). Push :
+- **Essayer** (10 s, tout est simulé) : `git show v1.06:src/gui.ps1` dans un fichier, puis
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tests\essai-refus.ps1 -Reference <ce fichier>`. Il compare chaque
+  étape avec la 1.06. Ne jamais lancer CiTool ni piloter la vraie station. Poste de développement : Windows 10.
+- **GitHub**, sur demande seulement : https://github.com/F5pbgLudovic/PartageCom (public, branche `master`). Push :
   `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin master` (+ le tag),
   PATH avec `C:\Program Files\Git\cmd` et `C:\Program Files\GitHub CLI`.
   Release : `gh release create vX.XX dist/PartageCOM.bat -R F5pbgLudovic/PartageCom --title "PartageCOM vX.XX" --notes-file notes.md --latest`,
-  puis re-télécharger et comparer le SHA-256. Notes : même format que v1.02 (Installation, Nouveautés, composants tiers, English, « 73 de F5PBG »).
+  puis re-télécharger et comparer le SHA-256. Notes : même format que v1.07 (Installation, Nouveautés, composants tiers, English, « 73 de F5PBG »).
 - **Dernier sujet : Windows 11 refuse com0com** (avril 2026, pilote à signature croisée, erreur 52). Voir ADR-0019.
-  PartageCOM détecte (`Test-Com0comBloque`), propose en une boîte Oui/Non `Autoriser-Com0com`
-  (`CiTool --remove-policy {8F9CB695-5D48-48D6-A329-7202B44607E3}` + redémarrage). **Retour 2026-12-18 : 1.06 fonctionne sur un Windows 11 Famille** sans toucher aux politiques (`citool -lp` : les 2 politiques
-  encore appliquées ; probablement encore en mode audit, ou pilote oem96 signé Microsoft). Le bouton CiTool n'a PAS été exercé :
-  toujours non validé en mode application ; stabilité après redémarrages à reconfirmer (voir ADR-0019).
-  Aucun pilote de ports virtuels gratuit signé Microsoft trouvé (VSerial, HHD gratuit écartés).
-- **Si le correspondant signale un échec** (message déjà envoyé le 2026-12-17) il doit fournir : `PartageCOM.log`, `citool -lp`
-  avant/après redémarrage, `Get-PnpDevice -Class CNCPorts | fl Status,InstanceId,Problem*`, événements CodeIntegrity
-  3004/3076/3077/3091 (`Get-WinEvent`), `winver`, texte exact de l'erreur, redémarrage fait ou non. Si `citool` est absent :
-  Windows sans la mise à jour de juillet 2026 → procédure manuelle (ADR-0019 / page Microsoft « The Windows Driver Policy »).
-- Tests : copies isolées, ne pas piloter la vraie station. Ce poste de développement est sous Windows 10.
-- Historique détaillé : `CHAT.md` (points 1 à 56), décisions : `docs/adr/` (0001 à 0019). Lire seulement le point voulu.
+  PartageCOM le détecte (`Test-Com0comBloque`) et ESSAIE de retirer la règle : une boîte Oui/Non, `CiTool
+  --remove-policy`, puis redémarrage (`Autoriser-Com0com`, comme la 1.06). **Ne pas retirer cet essai : l'auteur y tient
+  (2026-12-28), il marche chez certains utilisateurs.** En cas d'échec seulement, la fenêtre d'explication
+  (`Explique-Refus`, `New-RefusForm`) dit ce qui s'est passé et donne deux solutions. Partout ailleurs, 1.07 = 1.06.
+  Jamais essayé ici sur un vrai Windows 11 bloqué. Aucun pilote de ports virtuels gratuit signé Microsoft trouvé (VSerial, HHD gratuit écartés).
+- **Si un utilisateur signale un échec**, demander `PartageCOM.log` : il donne le code d'erreur, la version de Windows,
+  Secure Boot, la réponse et le code de CiTool, et si l'ordinateur a redémarré depuis. Au besoin, `citool -lp`.
+- Historique détaillé : `CHAT.md` (points 1 à 58), décisions : `docs/adr/` (0001 à 0019). Lire seulement le point voulu.
 
 ---
 
@@ -49,6 +50,7 @@ dessus, rien d'autre à télécharger.
 - `build.py` — assemble `dist/PartageCOM.bat` à partir de `src/gui.ps1` et de
   `vendor/`. **Toujours régénérer après avoir édité `gui.ps1`.**
 - `dist/PartageCOM.bat` — artefact généré (versionné pour traçabilité).
+- `tests/essai-refus.ps1` — essai simulé du refus de com0com (rester en ASCII).
 - `docs/adr/` — décisions d'architecture (une par fichier).
 - `CHAT.md` — historique des échanges ayant conduit au code.
 
@@ -119,7 +121,7 @@ Ne pas réintroduire de sondage périodique de la radio.
 
 ## Produit / nommage
 
-- Titre de fenêtre : `PartageCOM V1.06 @F5PBG 2026 - Partage de port série`.
+- Titre de fenêtre : `PartageCOM V1.07 @F5PBG 2026 - Partage de port série`.
 - Ne pas renommer les commandes/libellés visibles sans accord explicite
   (ex. « Réinitialisation automatique Bluetooth », « Réinitialiser la
   liaison », « Périphérique Bluetooth à redémarrer si nécessaire »).
